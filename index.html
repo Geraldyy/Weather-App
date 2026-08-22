@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Aplikasi Cuaca Cerdas</title>
+    <!-- Memanggil Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Memanggil Font Awesome untuk Ikon -->
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
+    <style>
+      /* Sedikit sentuhan CSS manual untuk efek kaca (glassmorphism) */
+      .glass-card {
+        background: rgba(255, 255, 255, 0.2);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.3);
+      }
+    </style>
+  </head>
+  <body
+    class="bg-gradient-to-br from-blue-400 to-indigo-600 min-h-screen flex items-center justify-center p-4 text-white"
+  >
+    <!-- Card Utama dengan Efek Kaca -->
+    <div
+      class="glass-card p-8 rounded-2xl shadow-2xl w-full max-w-sm text-center relative overflow-hidden"
+    >
+      <h1 class="text-2xl font-bold mb-6 tracking-wide drop-shadow-md">
+        🌤️ Cuaca Hari Ini
+      </h1>
+
+      <!-- Kotak Pencarian -->
+      <div
+        class="flex bg-white/20 rounded-full p-2 mb-8 border border-white/30 focus-within:ring-2 focus-within:ring-white/50 transition-all"
+      >
+        <input
+          type="text"
+          id="input-kota"
+          placeholder="Masukkan nama kota (contoh: Klaten)"
+          class="bg-transparent flex-1 outline-none px-4 text-white placeholder-gray-200"
+        />
+        <button
+          onclick="cariCuaca()"
+          class="bg-white/30 hover:bg-white/50 transition-colors rounded-full p-2 w-10 h-10 flex items-center justify-center cursor-pointer"
+        >
+          <i class="fa-solid fa-magnifying-glass"></i>
+        </button>
+      </div>
+
+      <!-- Area Hasil Cuaca (Awalnya akan kita sembunyikan atau beri teks default) -->
+      <div id="hasil-cuaca" class="transition-opacity duration-500">
+        <!-- Ikon Cuaca Utama -->
+        <div class="text-7xl mb-4 drop-shadow-lg">
+          <i id="ikon-cuaca" class="fa-solid fa-cloud-sun"></i>
+        </div>
+
+        <!-- Suhu Utama -->
+        <div class="text-6xl font-extrabold mb-2 drop-shadow-md">
+          <span id="suhu">--</span>°C
+        </div>
+
+        <!-- Deskripsi Cuaca -->
+        <div
+          id="deskripsi"
+          class="text-xl font-medium capitalize mb-6 text-gray-100"
+        >
+          Belum ada data
+        </div>
+
+        <hr class="border-white/30 mb-6" />
+
+        <!-- Detail Tambahan -->
+        <div class="flex justify-between text-sm">
+          <!-- Kelembapan -->
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-droplet text-blue-300 text-lg"></i>
+            <div class="text-left">
+              <div id="kelembapan" class="font-bold text-lg">--%</div>
+              <div class="text-gray-200 text-xs">Kelembapan</div>
+            </div>
+          </div>
+          <!-- Kecepatan Angin -->
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-wind text-gray-300 text-lg"></i>
+            <div class="text-left">
+              <div id="angin" class="font-bold text-lg">-- km/j</div>
+              <div class="text-gray-200 text-xs">Angin</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      document
+        .getElementById("input-kota")
+        .addEventListener("keypress", function (event) {
+          if (event.key === "Enter") {
+            cariCuaca();
+          }
+        });
+
+      // FUNGSI UTAMA: Mengambil data dari API
+      // Sekarang fungsi ini menerima parameter 'kotaTarget'
+      async function ambilDataCuaca(kotaTarget) {
+        document.getElementById("deskripsi").innerText =
+          "Mencari data satelit...";
+        document.getElementById("suhu").innerText = "--";
+
+        try {
+          let respon = await fetch(`https://wttr.in/${kotaTarget}?format=j1`);
+          let data = await respon.json();
+
+          let cuacaSekarang = data.current_condition[0];
+          let suhuAsli = cuacaSekarang.temp_C;
+          let kelembapanAsli = cuacaSekarang.humidity;
+          let kecepatanAngin = cuacaSekarang.windspeedKmph;
+          let kondisiDeskripsi = cuacaSekarang.weatherDesc[0].value;
+
+          // Tampilkan data ke layar
+          document.getElementById("suhu").innerText = suhuAsli;
+          document.getElementById("kelembapan").innerText =
+            kelembapanAsli + "%";
+          document.getElementById("angin").innerText = kecepatanAngin + " km/j";
+
+          // Jika mencari via kordinat GPS, API kadang tidak mengembalikan nama kota yang bagus.
+          // Jadi kita cek, apakah ada nama wilayah (areaName) di datanya?
+          let namaTampil = kotaTarget;
+          if (data.nearest_area && data.nearest_area[0].areaName[0].value) {
+            namaTampil = data.nearest_area[0].areaName[0].value;
+          }
+
+          document.getElementById("deskripsi").innerText =
+            namaTampil.toUpperCase() + " : " + kondisiDeskripsi;
+
+          // Logika Ikon
+          let ikonElemen = document.getElementById("ikon-cuaca");
+          let kondisi = kondisiDeskripsi.toLowerCase();
+
+          if (kondisi.includes("sunny") || kondisi.includes("clear")) {
+            ikonElemen.className =
+              "fa-solid fa-sun text-yellow-300 drop-shadow-[0_0_15px_rgba(253,224,71,0.8)]";
+          } else if (
+            kondisi.includes("rain") ||
+            kondisi.includes("drizzle") ||
+            kondisi.includes("shower")
+          ) {
+            ikonElemen.className = "fa-solid fa-cloud-rain text-blue-200";
+          } else if (kondisi.includes("thunder") || kondisi.includes("storm")) {
+            ikonElemen.className = "fa-solid fa-cloud-bolt text-yellow-400";
+          } else if (
+            kondisi.includes("cloud") ||
+            kondisi.includes("overcast")
+          ) {
+            ikonElemen.className = "fa-solid fa-cloud text-gray-200";
+          } else if (kondisi.includes("snow") || kondisi.includes("ice")) {
+            ikonElemen.className = "fa-solid fa-snowflake text-white";
+          } else if (kondisi.includes("fog") || kondisi.includes("mist")) {
+            ikonElemen.className = "fa-solid fa-smog text-gray-300";
+          } else {
+            ikonElemen.className = "fa-solid fa-cloud-sun text-white";
+          }
+
+          // Kosongkan input setelah berhasil dicari
+          document.getElementById("input-kota").value = "";
+        } catch (error) {
+          alert(
+            "Gagal mengambil data. Coba cek nama kota atau koneksi internet Anda.",
+          );
+          document.getElementById("deskripsi").innerText =
+            "Gagal mengambil data";
+        }
+      }
+
+      // Fungsi saat tombol pencarian (atau Enter) ditekan
+      function cariCuaca() {
+        let namaKota = document.getElementById("input-kota").value;
+        if (namaKota.trim() === "") return; // Abaikan jika kosong
+        ambilDataCuaca(namaKota); // Panggil fungsi utama dengan nama kota
+      }
+
+      // =========================================================
+      // FITUR BARU: Deteksi Lokasi Otomatis (Geolokasi)
+      // =========================================================
+      function dapatkanLokasiOtomatis() {
+        document.getElementById("deskripsi").innerText =
+          "Mendeteksi lokasi Anda...";
+
+        // Cek apakah browser mendukung fitur GPS/Lokasi
+        if (navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(
+            // JIKA BERHASIL (Pengguna menekan "Allow/Izinkan")
+            function (posisi) {
+              let latitude = posisi.coords.latitude;
+              let longitude = posisi.coords.longitude;
+              // Format koordinat khusus untuk API wttr.in (lat,long)
+              let koordinat = latitude + "," + longitude;
+              ambilDataCuaca(koordinat);
+            },
+            // JIKA GAGAL (Pengguna menekan "Block/Tolak" atau GPS mati)
+            function (error) {
+              // Jika gagal, default-kan ke ibukota saja
+              console.log("Akses lokasi ditolak, menampilkan cuaca Jakarta.");
+              ambilDataCuaca("Jakarta");
+            },
+          );
+        } else {
+          // Jika browser jadul banget
+          ambilDataCuaca("Jakarta");
+        }
+      }
+
+      // JALANKAN SAAT WEB PERTAMA KALI DIBUKA!
+      dapatkanLokasiOtomatis();
+    </script>
+  </body>
+</html>
